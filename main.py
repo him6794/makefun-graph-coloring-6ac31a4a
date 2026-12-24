@@ -63,7 +63,7 @@ def _dsatur_greedy(nbr, n):
     used = 0
     while uncolored:
         best_v = -1
-        best_key = None
+        best_key = (-1, -1)
         m = uncolored
         while m:
             bit = m & -m
@@ -71,7 +71,7 @@ def _dsatur_greedy(nbr, n):
             sat = forbidden[v].bit_count()
             deg = (nbr[v] & uncolored).bit_count()
             key = (sat, deg)
-            if best_key is None or key > best_key:
+            if key > best_key:
                 best_key = key
                 best_v = v
             m ^= bit
