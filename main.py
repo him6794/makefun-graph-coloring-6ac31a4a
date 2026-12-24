@@ -1,0 +1,311 @@
+import os
+import sys
+
+# Exact graph coloring (Python 3.13, stdlib only).
+#
+# Strategy per graph:
+#   1. Lower bound: maximum clique (Tomita MCQ, bitsets).
+#   2. Upper bound + coloring: DSATUR greedy.
+#   3. If the bounds meet, done. Otherwise test k = LB, LB+1, ... with
+#      a DSATUR decision search (saturation-ordered branching, forward
+#      checking, and peeling of vertices of degree < k, which are
+#      always colorable last).
+# Output per graph: the chromatic number K, then a proper coloring
+# with colors 0..K-1.
+
+sys.setrecursionlimit(10000)
+
+
+def _max_clique_size(adj, n):
+    """Tomita MCQ on bitset adjacency `adj` (adj[i] excludes i)."""
+
+    def colour_sort(p):
+        order = []
+        colours = []
+        uncoloured = p
+        colour = 0
+        while uncoloured:
+            colour += 1
+            available = uncoloured
+            while available:
+                bit = available & -available
+                v = bit.bit_length() - 1
+                order.append(v)
+                colours.append(colour)
+                uncoloured &= ~bit
+                available &= ~bit
+                available &= ~adj[v]
+        return order, colours
+
+    best = 0
+
+    def expand(size, p):
+        nonlocal best
+        order, colours = colour_sort(p)
+        for idx in range(len(order) - 1, -1, -1):
+            if size + colours[idx] <= best:
+                return
+            v = order[idx]
+            new_p = p & adj[v]
+            if new_p:
+                expand(size + 1, new_p)
+            elif size + 1 > best:
+                best = size + 1
+            p &= ~(1 << v)
+
+    expand(0, (1 << n) - 1)
+    return best
+
+
+def _dsatur_greedy(nbr, n):
+    """Greedy DSATUR coloring; returns (num_colors, color array)."""
+    color = [-1] * n
+    # forbidden[v]: bitmask of colors already used by colored neighbors.
+    forbidden = [0] * n
+    uncolored = (1 << n) - 1
+    used = 0
+    while uncolored:
+        best_v = -1
+        best_key = None
+        m = uncolored
+        while m:
+            bit = m & -m
+            v = bit.bit_length() - 1
+            sat = forbidden[v].bit_count()
+            deg = (nbr[v] & uncolored).bit_count()
+            key = (sat, deg)
+            if best_key is None or key > best_key:
+                best_key = key
+                best_v = v
+            m ^= bit
+        v = best_v
+        c = 0
+        forb = forbidden[v]
+        while (forb >> c) & 1:
+            c += 1
+        color[v] = c
+        if c + 1 > used:
+            used = c + 1
+        uncolored &= ~(1 << v)
+        m = nbr[v] & uncolored
+        while m:
+            bit = m & -m
+            forbidden[bit.bit_length() - 1] |= 1 << c
+            m ^= bit
+    return used, color
+
+
+def _k_colorable(nbr, n, k):
+    """DSATUR decision search for a proper k-coloring.
+
+    Returns a color array, or None if k colors do not suffice.
+    Vertices of degree < k are peeled off first and colored last.
+    The core search keeps, per uncolored vertex, the bitmask of still
+    available colors; vertices forced to a single color are propagated
+    immediately (unit propagation), and the next branch vertex is the
+    uncolored one with highest saturation, then highest degree into
+    the uncolored core. All changes are undone through a trail.
+    """
+    if k <= 0:
+        return [] if n == 0 else None
+    if k == 1:
+        return [0] * n if not any(nbr) else None
+
+    # Peel vertices with degree < k in the remaining graph.
+    alive = (1 << n) - 1
+    peeled = []  # in removal order; color in reverse order
+    while True:
+        removed = False
+        m = alive
+        while m:
+            bit = m & -m
+            v = bit.bit_length() - 1
+            if (nbr[v] & alive).bit_count() < k:
+                peeled.append(v)
+                alive &= ~bit
+                removed = True
+                m = alive  # restart: degrees changed
+                break
+            m ^= bit
+        if not removed:
+            break
+
+    core = []
+    m = alive
+    while m:
+        bit = m & -m
+        core.append(bit.bit_length() - 1)
+        m ^= bit
+
+    full = (1 << k) - 1
+    color = [-1] * n
+    avail = [full] * n
+    trail = []  # (0, v) assignment, (1, v, old_avail), (2, old_used)
+    used_mask = [0]  # colors used by at least one colored core vertex
+
+    def assign(v, c):
+        color[v] = c
+        trail.append((0, v))
+        if not (used_mask[0] >> c) & 1:
+            trail.append((2, used_mask[0]))
+            used_mask[0] |= 1 << c
+        m = nbr[v]
+        while m:
+            bit = m & -m
+            u = bit.bit_length() - 1
+            if color[u] < 0 and (avail[u] >> c) & 1:
+                trail.append((1, u, avail[u]))
+                avail[u] &= ~(1 << c)
+            m ^= bit
+
+    def undo(mark):
+        while len(trail) > mark:
+            entry = trail.pop()
+            if entry[0] == 0:
+                color[entry[1]] = -1
+            elif entry[0] == 1:
+                avail[entry[1]] = entry[2]
+            else:
+                used_mask[0] = entry[1]
+
+    def search():
+        mark = len(trail)
+        # Unit propagation: force every uncolored vertex down to one
+        # available color, repeating until no new forced vertex.
+        while True:
+            forced = None
+            for v in core:
+                if color[v] < 0 and avail[v].bit_count() <= 1:
+                    forced = v
+                    break
+            if forced is None:
+                break
+            if avail[forced] == 0:
+                undo(mark)
+                return False
+            assign(forced, avail[forced].bit_length() - 1)
+        if all(color[v] >= 0 for v in core):
+            return True
+        # Branch on the most saturated uncolored vertex.
+        best_v = -1
+        best_sat = -1
+        best_deg = -1
+        for v in core:
+            if color[v] >= 0:
+                continue
+            sat = k - avail[v].bit_count()
+            deg = 0
+            m = nbr[v]
+            while m:
+                bit = m & -m
+                if color[bit.bit_length() - 1] < 0:
+                    deg += 1
+                m ^= bit
+            if sat > best_sat or (sat == best_sat and deg > best_deg):
+                best_v = v
+                best_sat = sat
+                best_deg = deg
+        v = best_v
+        cbits = avail[v]
+        while cbits:
+            bit = cbits & -cbits
+            c = bit.bit_length() - 1
+            mark2 = len(trail)
+            assign(v, c)
+            if search():
+                return True
+            undo(mark2)
+            cbits ^= bit
+            if not (used_mask[0] >> c) & 1:
+                # Colors never used yet are interchangeable: trying
+                # one fresh color covers all of them.
+                break
+        undo(mark)
+        return False
+
+    if not search():
+        return None
+    # Color peeled vertices in reverse removal order: each had fewer
+    # than k neighbors still alive at removal time, and all of those
+    # are colored by now, so a free color exists.
+    for v in reversed(peeled):
+        used = 0
+        m = nbr[v]
+        while m:
+            bit = m & -m
+            cu = color[bit.bit_length() - 1]
+            if cu >= 0:
+                used |= 1 << cu
+            m ^= bit
+        for c in range(k):
+            if not (used >> c) & 1:
+                color[v] = c
+                break
+    return color
+
+
+def _solve_instance(n, edges):
+    if n == 0:
+        return 0, []
+    nbr = [0] * n
+    for u, v in edges:
+        nbr[u] |= 1 << v
+        nbr[v] |= 1 << u
+    if not any(nbr):
+        return 1, [0] * n
+    lb = _max_clique_size(nbr, n)
+    ub, greedy = _dsatur_greedy(nbr, n)
+    if lb == ub:
+        return ub, greedy
+    # k-colorability is monotone in k: binary search [lb, ub-1].
+    # Dense graphs usually have ub == chi or ub-1, so testing ub-1
+    # first avoids many hopeless small-k searches.
+    lo, hi = lb, ub - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if _k_colorable(nbr, n, mid) is not None:
+            hi = mid
+        else:
+            lo = mid + 1
+    coloring = _k_colorable(nbr, n, lo)
+    if coloring is not None:
+        return lo, coloring
+    return ub, greedy
+
+
+def _parse_and_solve(data):
+    tokens = data.split()
+    pos = 0
+    t = int(tokens[pos])
+    pos += 1
+    out = []
+    for _ in range(t):
+        n = int(tokens[pos])
+        m = int(tokens[pos + 1])
+        pos += 2
+        edges = []
+        for _ in range(m):
+            edges.append((int(tokens[pos]), int(tokens[pos + 1])))
+            pos += 2
+        k, coloring = _solve_instance(n, edges)
+        out.append(str(k))
+        out.append(" ".join(str(c) for c in coloring))
+    return "\n".join(out) + "\n"
+
+
+def main():
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    names = [name for name in os.listdir(in_dir) if name.endswith(".in")]
+    if len(names) != 1:
+        return
+    name = names[0]
+    with open(os.path.join(in_dir, name), "rb") as fh:
+        data = fh.read()
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, name[:-3] + ".out"), "w") as fh:
+        fh.write(_parse_and_solve(data))
+
+
+if __name__ == "__main__":
+    main()
