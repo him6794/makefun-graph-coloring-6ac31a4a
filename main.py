@@ -150,8 +150,10 @@ def _k_colorable(nbr, n, k):
     used_mask = [0]  # colors used by at least one colored core vertex
     _ccnt = [0]  # number of colored core vertices
 
+    _unc = [(1 << n) - 1]  # uncolored vertices (core + peeled)
     def assign(v, c):
         color[v] = c
+        _unc[0] &= ~(1 << v)
         _ccnt[0] += 1
         trail.append((0, v))
         if not (used_mask[0] >> c) & 1:
@@ -167,6 +169,7 @@ def _k_colorable(nbr, n, k):
             entry = trail.pop()
             if entry[0] == 0:
                 color[entry[1]] = -1
+                _unc[0] |= 1 << entry[1]
                 _ccnt[0] -= 1
             elif entry[0] == 1:
                 avail[entry[1]] = entry[2]
@@ -199,10 +202,7 @@ def _k_colorable(nbr, n, k):
             if color[v] >= 0:
                 continue
             sat = k - avail[v].bit_count()
-            deg = 0
-            for u in nbr_list[v]:
-                if color[u] < 0:
-                    deg += 1
+            deg = (nbr[v] & _unc[0]).bit_count()
             if sat > best_sat or (sat == best_sat and deg > best_deg):
                 best_v = v
                 best_sat = sat
