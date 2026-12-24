@@ -21,7 +21,7 @@ def _max_clique_size(adj, n):
 
     def colour_sort(p):
         order = []; colours = []
-        _oa = order.append; _ca = colours.append
+        _oa = order.append; _ca = colours.append; _adj = adj
         uncoloured = p; colour = 0
         while uncoloured:
             colour += 1
@@ -31,7 +31,7 @@ def _max_clique_size(adj, n):
                 v = bit.bit_length() - 1
                 _oa(v); _ca(colour)
                 uncoloured &= ~bit
-                available &= ~(bit | adj[v])
+                available &= ~(bit | _adj[v])
         return order, colours
 
     best = 0
