@@ -38,12 +38,13 @@ def _max_clique_size(adj, n):
 
     def expand(size, p):
         nonlocal best
+        _adj = adj
         order, colours = colour_sort(p)
         for idx in range(len(order) - 1, -1, -1):
             if size + colours[idx] <= best:
                 return
             v = order[idx]
-            new_p = p & adj[v]
+            new_p = p & _adj[v]
             if new_p:
                 expand(size + 1, new_p)
             elif size + 1 > best:
