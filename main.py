@@ -20,21 +20,18 @@ def _max_clique_size(adj, n):
     """Tomita MCQ on bitset adjacency `adj` (adj[i] excludes i)."""
 
     def colour_sort(p):
-        order = []
-        colours = []
-        uncoloured = p
-        colour = 0
+        order = []; colours = []
+        _oa = order.append; _ca = colours.append
+        uncoloured = p; colour = 0
         while uncoloured:
             colour += 1
             available = uncoloured
             while available:
                 bit = available & -available
                 v = bit.bit_length() - 1
-                order.append(v)
-                colours.append(colour)
+                _oa(v); _ca(colour)
                 uncoloured &= ~bit
-                available &= ~bit
-                available &= ~adj[v]
+                available &= ~(bit | adj[v])
         return order, colours
 
     best = 0
