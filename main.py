@@ -76,10 +76,8 @@ def _dsatur_greedy(nbr, n):
                 best_v = v
             m ^= bit
         v = best_v
-        c = 0
-        forb = forbidden[v]
-        while (forb >> c) & 1:
-            c += 1
+        _free = ~forbidden[v] & -~forbidden[v]
+        c = _free.bit_length() - 1
         color[v] = c
         if c + 1 > used:
             used = c + 1
