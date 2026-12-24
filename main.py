@@ -180,17 +180,16 @@ def _k_colorable(nbr, n, k):
         # Unit propagation: force every uncolored vertex down to one
         # available color, repeating until no new forced vertex.
         while True:
-            forced = None
-            for v in core:
-                if _col[v] < 0 and _av[v].bit_count() <= 1:
-                    forced = v
-                    break
-            if forced is None:
+            forced_list = [v for v in core if _col[v] < 0 and _av[v].bit_count() <= 1]
+            if not forced_list:
                 break
-            if avail[forced] == 0:
-                undo(mark)
-                return False
-            assign(forced, avail[forced].bit_length() - 1)
+            for forced in forced_list:
+                if _col[forced] >= 0:
+                    continue
+                if avail[forced] == 0:
+                    undo(mark)
+                    return False
+                assign(forced, avail[forced].bit_length() - 1)
         if _ccnt[0] == len(core):
             return True
         # Branch on the most saturated uncolored vertex.
