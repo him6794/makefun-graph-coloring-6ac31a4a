@@ -176,12 +176,13 @@ def _k_colorable(nbr, n, k):
 
     def search():
         mark = len(trail)
+        _col = color; _av = avail
         # Unit propagation: force every uncolored vertex down to one
         # available color, repeating until no new forced vertex.
         while True:
             forced = None
             for v in core:
-                if color[v] < 0 and avail[v].bit_count() <= 1:
+                if _col[v] < 0 and _av[v].bit_count() <= 1:
                     forced = v
                     break
             if forced is None:
