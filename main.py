@@ -148,9 +148,11 @@ def _k_colorable(nbr, n, k):
     avail = [full] * n
     trail = []  # (0, v) assignment, (1, v, old_avail), (2, old_used)
     used_mask = [0]  # colors used by at least one colored core vertex
+    _ccnt = [0]  # number of colored core vertices
 
     def assign(v, c):
         color[v] = c
+        _ccnt[0] += 1
         trail.append((0, v))
         if not (used_mask[0] >> c) & 1:
             trail.append((2, used_mask[0]))
@@ -165,6 +167,7 @@ def _k_colorable(nbr, n, k):
             entry = trail.pop()
             if entry[0] == 0:
                 color[entry[1]] = -1
+                _ccnt[0] -= 1
             elif entry[0] == 1:
                 avail[entry[1]] = entry[2]
             else:
@@ -186,7 +189,7 @@ def _k_colorable(nbr, n, k):
                 undo(mark)
                 return False
             assign(forced, avail[forced].bit_length() - 1)
-        if all(color[v] >= 0 for v in core):
+        if _ccnt[0] == len(core):
             return True
         # Branch on the most saturated uncolored vertex.
         best_v = -1
