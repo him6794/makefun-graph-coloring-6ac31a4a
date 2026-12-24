@@ -137,6 +137,15 @@ def _k_colorable(nbr, n, k):
         core.append(bit.bit_length() - 1)
         m ^= bit
 
+    nbr_list = []
+    for _v in range(n):
+        _lst = []
+        _m = nbr[_v]
+        while _m:
+            _bit = _m & -_m
+            _lst.append(_bit.bit_length() - 1)
+            _m ^= _bit
+        nbr_list.append(_lst)
     full = (1 << k) - 1
     color = [-1] * n
     avail = [full] * n
@@ -149,14 +158,10 @@ def _k_colorable(nbr, n, k):
         if not (used_mask[0] >> c) & 1:
             trail.append((2, used_mask[0]))
             used_mask[0] |= 1 << c
-        m = nbr[v]
-        while m:
-            bit = m & -m
-            u = bit.bit_length() - 1
+        for u in nbr_list[v]:
             if color[u] < 0 and (avail[u] >> c) & 1:
                 trail.append((1, u, avail[u]))
                 avail[u] &= ~(1 << c)
-            m ^= bit
 
     def undo(mark):
         while len(trail) > mark:
@@ -195,12 +200,9 @@ def _k_colorable(nbr, n, k):
                 continue
             sat = k - avail[v].bit_count()
             deg = 0
-            m = nbr[v]
-            while m:
-                bit = m & -m
-                if color[bit.bit_length() - 1] < 0:
+            for u in nbr_list[v]:
+                if color[u] < 0:
                     deg += 1
-                m ^= bit
             if sat > best_sat or (sat == best_sat and deg > best_deg):
                 best_v = v
                 best_sat = sat
