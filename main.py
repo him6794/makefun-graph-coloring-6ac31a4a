@@ -260,14 +260,21 @@ def _solve_instance(n, edges):
     # k-colorability is monotone in k: binary search [lb, ub-1].
     # Dense graphs usually have ub == chi or ub-1, so testing ub-1
     # first avoids many hopeless small-k searches.
+    cache = {}
+    def test(k):
+        if k not in cache:
+            cache[k] = _k_colorable(nbr, n, k)
+        return cache[k]
     lo, hi = lb, ub - 1
     while lo < hi:
         mid = (lo + hi) // 2
-        if _k_colorable(nbr, n, mid) is not None:
+        if test(mid) is not None:
             hi = mid
         else:
             lo = mid + 1
-    coloring = _k_colorable(nbr, n, lo)
+    if cache.get(lo) is not None:
+        return lo, cache[lo]
+    coloring = test(lo)
     if coloring is not None:
         return lo, coloring
     return ub, greedy
