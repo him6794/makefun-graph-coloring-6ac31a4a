@@ -158,10 +158,11 @@ def _k_colorable(nbr, n, k):
         if not (used_mask[0] >> c) & 1:
             trail.append((2, used_mask[0]))
             used_mask[0] |= 1 << c
+        bit = 1 << c
         for u in nbr_list[v]:
-            if color[u] < 0 and (avail[u] >> c) & 1:
+            if color[u] < 0 and avail[u] & bit:
                 trail.append((1, u, avail[u]))
-                avail[u] &= ~(1 << c)
+                avail[u] &= ~bit
 
     def undo(mark):
         while len(trail) > mark:
