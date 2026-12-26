@@ -60,6 +60,8 @@ def _dsatur_greedy(nbr, n):
     color = [-1] * n
     # forbidden[v]: bitmask of colors already used by colored neighbors.
     forbidden = [0] * n
+    sat = [0] * n  # incremental forbidden[v].bit_count()
+    deg = [nbr[v].bit_count() for v in range(n)]  # uncolored neighbors
     uncolored = (1 << n) - 1
     used = 0
     while uncolored:
@@ -69,9 +71,7 @@ def _dsatur_greedy(nbr, n):
         while m:
             bit = m & -m
             v = bit.bit_length() - 1
-            sat = forbidden[v].bit_count()
-            deg = (nbr[v] & uncolored).bit_count()
-            key = (sat, deg)
+            key = (sat[v], deg[v])
             if key > best_key:
                 best_key = key
                 best_v = v
@@ -83,10 +83,15 @@ def _dsatur_greedy(nbr, n):
         if c + 1 > used:
             used = c + 1
         uncolored &= ~(1 << v)
+        bit_c = 1 << c
         m = nbr[v] & uncolored
         while m:
             bit = m & -m
-            forbidden[bit.bit_length() - 1] |= 1 << c
+            u = bit.bit_length() - 1
+            if not (forbidden[u] & bit_c):
+                sat[u] += 1
+            forbidden[u] |= bit_c
+            deg[u] -= 1
             m ^= bit
     return used, color
 
