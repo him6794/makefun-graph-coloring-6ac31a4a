@@ -107,24 +107,35 @@ def _k_colorable(nbr, n, k):
     if k == 1:
         return [0] * n if not any(nbr) else None
 
-    # Peel vertices with degree < k in the remaining graph.
+    # Peel vertices with degree < k in the remaining graph, queue-based:
+    # only neighbours of a peeled vertex can drop below k.
     alive = (1 << n) - 1
     peeled = []  # in removal order; color in reverse order
-    while True:
-        removed = False
-        m = alive
-        while m:
-            bit = m & -m
-            v = bit.bit_length() - 1
-            if (nbr[v] & alive).bit_count() < k:
-                peeled.append(v)
-                alive &= ~bit
-                removed = True
-                m = alive  # restart: degrees changed
-                break
-            m ^= bit
-        if not removed:
-            break
+    queue = []
+    m = alive
+    while m:
+        bit = m & -m
+        v = bit.bit_length() - 1
+        if (nbr[v] & alive).bit_count() < k:
+            queue.append(v)
+        m ^= bit
+    in_queue = set(queue)
+    while queue:
+        v = queue.pop()
+        if not (alive >> v) & 1:
+            continue
+        if (nbr[v] & alive).bit_count() >= k:
+            continue
+        peeled.append(v)
+        alive &= ~(1 << v)
+        nm = nbr[v] & alive
+        while nm:
+            bit = nm & -nm
+            u = bit.bit_length() - 1
+            if u not in in_queue and (nbr[u] & alive).bit_count() < k:
+                queue.append(u)
+                in_queue.add(u)
+            nm ^= bit
 
     core = []
     m = alive
