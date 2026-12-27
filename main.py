@@ -331,10 +331,10 @@ def _solve_instance(n, edges):
         if k not in cache:
             cache[k] = _k_colorable(nbr, n, k)
         return cache[k]
-    if ub - 1 >= lb:
-        if test(ub - 1) is not None:
-            return ub - 1, cache[ub - 1]
-    lo, hi = lb, ub - 2
+    hi = ub - 2
+    if ub - 1 >= lb and test(ub - 1) is not None:
+        hi = ub - 1  # ub-1 colorable: binary search [lb, ub-1] for min
+    lo = lb
     while lo < hi:
         mid = (lo + hi) // 2
         if test(mid) is not None:
