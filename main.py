@@ -66,14 +66,15 @@ def _dsatur_greedy(nbr, n):
     used = 0
     while uncolored:
         best_v = -1
-        best_key = (-1, -1)
+        best_sat = -1
+        best_deg = -1
         m = uncolored
         while m:
             bit = m & -m
             v = bit.bit_length() - 1
-            key = (sat[v], deg[v])
-            if key > best_key:
-                best_key = key
+            if sat[v] > best_sat or (sat[v] == best_sat and deg[v] > best_deg):
+                best_sat = sat[v]
+                best_deg = deg[v]
                 best_v = v
             m ^= bit
         v = best_v
