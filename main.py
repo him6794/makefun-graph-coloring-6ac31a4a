@@ -271,6 +271,8 @@ def _solve_instance(n, edges):
         return 0, []
     nbr = [0] * n
     for u, v in edges:
+        if u == v:
+            continue
         nbr[u] |= 1 << v
         nbr[v] |= 1 << u
     if not any(nbr):
