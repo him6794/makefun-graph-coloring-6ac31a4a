@@ -124,7 +124,9 @@ def _k_colorable(nbr, n, k):
         if (nbr[v] & alive).bit_count() < k:
             queue.append(v)
         m ^= bit
-    in_queue = set(queue)
+    in_queue = bytearray(n)
+    for _v in queue:
+        in_queue[_v] = 1
     while queue:
         v = queue.pop()
         if not (alive >> v) & 1:
@@ -137,9 +139,9 @@ def _k_colorable(nbr, n, k):
         while nm:
             bit = nm & -nm
             u = bit.bit_length() - 1
-            if u not in in_queue and (nbr[u] & alive).bit_count() < k:
+            if not in_queue[u] and (nbr[u] & alive).bit_count() < k:
                 queue.append(u)
-                in_queue.add(u)
+                in_queue[u] = 1
             nm ^= bit
 
     core = []
