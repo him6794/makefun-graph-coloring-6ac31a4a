@@ -18,6 +18,48 @@ sys.setrecursionlimit(10000)
 
 def _max_clique_size(adj, n):
     """Tomita MCQ on bitset adjacency `adj` (adj[i] excludes i)."""
+    # Peel vertices of degree < 2: they cannot join a clique of size > 2,
+    # so stripping them (iteratively) never changes the max clique size
+    # for cliques of size >= 3; a <=2-clique is handled below.
+    alive = (1 << n) - 1
+    changed = True
+    while changed:
+        changed = False
+        m = alive
+        while m:
+            bit = m & -m
+            v = bit.bit_length() - 1
+            if (adj[v] & alive).bit_count() < 2:
+                alive &= ~bit
+                changed = True
+            m ^= bit
+    if not alive:
+        return 0
+    if alive.bit_count() <= 2:
+        if alive.bit_count() == 2:
+            lo = (alive & -alive).bit_length() - 1
+            return 2 if (adj[lo] & alive) else 1
+        return 1
+    if alive.bit_count() == n:
+        pass
+    else:
+        remap = []
+        m = alive
+        while m:
+            bit = m & -m
+            remap.append(bit.bit_length() - 1)
+            m ^= bit
+        pos = {v: i for i, v in enumerate(remap)}
+        new_adj = [0] * len(remap)
+        for i, v in enumerate(remap):
+            mask = 0
+            mm = adj[v] & alive
+            while mm:
+                bit = mm & -mm
+                mask |= 1 << pos[bit.bit_length() - 1]
+                mm ^= bit
+            new_adj[i] = mask
+        return _max_clique_size(new_adj, len(remap))
 
     def colour_sort(p):
         order = []; colours = []
@@ -289,7 +331,10 @@ def _solve_instance(n, edges):
         if k not in cache:
             cache[k] = _k_colorable(nbr, n, k)
         return cache[k]
-    lo, hi = lb, ub - 1
+    if ub - 1 >= lb:
+        if test(ub - 1) is not None:
+            return ub - 1, cache[ub - 1]
+    lo, hi = lb, ub - 2
     while lo < hi:
         mid = (lo + hi) // 2
         if test(mid) is not None:
