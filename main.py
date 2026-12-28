@@ -211,6 +211,7 @@ def _k_colorable(nbr, n, k):
     _ccnt = [0]  # number of colored core vertices
 
     _unc = [(1 << n) - 1]  # uncolored vertices (core + peeled)
+    _fq = []  # forced-vertex queue for unit propagation
     def assign(v, c):
         color[v] = c
         _unc[0] &= ~(1 << v)
@@ -224,6 +225,8 @@ def _k_colorable(nbr, n, k):
             if color[u] < 0 and avail[u] & bit:
                 trail.append((1, u, avail[u]))
                 avail[u] &= ~bit
+                if avail[u] & (avail[u] - 1) == 0:
+                    _fq.append(u)
 
     def undo(mark):
         while len(trail) > mark:
@@ -240,19 +243,16 @@ def _k_colorable(nbr, n, k):
     def search():
         mark = len(trail)
         _col = color; _av = avail
-        # Unit propagation: force every uncolored vertex down to one
-        # available color, repeating until no new forced vertex.
-        while True:
-            forced_list = [v for v in core if _col[v] < 0 and _av[v].bit_count() <= 1]
-            if not forced_list:
-                break
-            for forced in forced_list:
-                if _col[forced] >= 0:
-                    continue
-                if avail[forced] == 0:
-                    undo(mark)
-                    return False
-                assign(forced, avail[forced].bit_length() - 1)
+        # Unit propagation: drain the forced-vertex queue (assign()
+        # appends neighbours whose available set shrinks to <= 1 color).
+        while _fq:
+            forced = _fq.pop()
+            if _col[forced] >= 0:
+                continue
+            if avail[forced] == 0:
+                undo(mark)
+                return False
+            assign(forced, avail[forced].bit_length() - 1)
         if _ccnt[0] == len(core):
             return True
         # Branch on the most saturated uncolored vertex.
