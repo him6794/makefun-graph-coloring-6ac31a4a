@@ -228,7 +228,8 @@ def _k_colorable(nbr, n, k):
                 if avail[u] & (avail[u] - 1) == 0:
                     _fq.append(u)
 
-    def undo(mark):
+    def undo(mark, fq_mark):
+        del _fq[fq_mark:]
         while len(trail) > mark:
             entry = trail.pop()
             if entry[0] == 0:
@@ -242,6 +243,7 @@ def _k_colorable(nbr, n, k):
 
     def search():
         mark = len(trail)
+        fq_mark = len(_fq)
         _col = color; _av = avail
         # Unit propagation: drain the forced-vertex queue (assign()
         # appends neighbours whose available set shrinks to <= 1 color).
@@ -250,7 +252,7 @@ def _k_colorable(nbr, n, k):
             if _col[forced] >= 0:
                 continue
             if avail[forced] == 0:
-                undo(mark)
+                undo(mark, fq_mark)
                 return False
             assign(forced, avail[forced].bit_length() - 1)
         if _ccnt[0] == len(core):
@@ -275,16 +277,17 @@ def _k_colorable(nbr, n, k):
             bit = cbits & -cbits
             c = bit.bit_length() - 1
             mark2 = len(trail)
+            fq2 = len(_fq)
             assign(v, c)
             if search():
                 return True
-            undo(mark2)
+            undo(mark2, fq2)
             cbits ^= bit
             if not (used_mask[0] >> c) & 1:
                 # Colors never used yet are interchangeable: trying
                 # one fresh color covers all of them.
                 break
-        undo(mark)
+        undo(mark, fq_mark)
         return False
 
     if not search():
