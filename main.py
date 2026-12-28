@@ -212,20 +212,20 @@ def _k_colorable(nbr, n, k):
 
     _unc = [(1 << n) - 1]  # uncolored vertices (core + peeled)
     _fq = []  # forced-vertex queue for unit propagation
-    def assign(v, c):
-        color[v] = c
-        _unc[0] &= ~(1 << v)
-        _ccnt[0] += 1
-        trail.append((0, v))
-        if not (used_mask[0] >> c) & 1:
-            trail.append((2, used_mask[0]))
-            used_mask[0] |= 1 << c
+    def assign(v, c, _col=color, _av=avail, _tr=trail, _nl=nbr_list, _fq=_fq, _um=used_mask, _uc=_unc, _cc=_ccnt):
+        _col[v] = c
+        _uc[0] &= ~(1 << v)
+        _cc[0] += 1
+        _tr.append((0, v))
+        if not (_um[0] >> c) & 1:
+            _tr.append((2, _um[0]))
+            _um[0] |= 1 << c
         bit = 1 << c
-        for u in nbr_list[v]:
-            if color[u] < 0 and avail[u] & bit:
-                trail.append((1, u, avail[u]))
-                avail[u] &= ~bit
-                if avail[u] & (avail[u] - 1) == 0:
+        for u in _nl[v]:
+            if _col[u] < 0 and _av[u] & bit:
+                _tr.append((1, u, _av[u]))
+                _av[u] &= ~bit
+                if _av[u] & (_av[u] - 1) == 0:
                     _fq.append(u)
 
     def undo(mark, fq_mark):
