@@ -230,8 +230,11 @@ def _k_colorable(nbr, n, k):
 
     def undo(mark, fq_mark):
         del _fq[fq_mark:]
-        while len(trail) > mark:
-            entry = trail.pop()
+        _t = trail
+        _L = len(_t)
+        while _L > mark:
+            entry = _t.pop()
+            _L -= 1
             if entry[0] == 0:
                 color[entry[1]] = -1
                 _unc[0] |= 1 << entry[1]
