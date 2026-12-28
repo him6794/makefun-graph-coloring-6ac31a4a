@@ -267,8 +267,10 @@ def _k_colorable(nbr, n, k):
             if color[v] >= 0:
                 continue
             sat = k - avail[v].bit_count()
+            if sat < best_sat:
+                continue
             deg = (_nbr[v] & _unc0).bit_count()
-            if sat > best_sat or (sat == best_sat and deg > best_deg):
+            if sat > best_sat or deg > best_deg:
                 best_v = v
                 best_sat = sat
                 best_deg = deg
